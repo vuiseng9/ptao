@@ -108,6 +108,7 @@ def run(
         "dim0",
         "dim1",
         "dim0_dim1",
+        "dim0_mxfp8_floor_no_compile",
         "dim0_mxfp8_floor",
         "dim0_mxfp4_floor",
         "dim0_mxfp8_rceil",
@@ -178,8 +179,12 @@ def run(
         )
         bps = bytes_rw / (time_us / 1e6)
 
-    elif mode == "dim0_mxfp8_floor":
-        to_mx_dim0_reference_c = torch.compile(to_mx_dim0_reference)
+    elif "dim0_mxfp8_floor" in mode:
+        if mode == "dim0_mxfp8_floor_no_compile":
+            to_mx_dim0_reference_c = to_mx_dim0_reference
+        else:
+            to_mx_dim0_reference_c = torch.compile(to_mx_dim0_reference)
+
         y_d0, s_d0 = to_mx_dim0_reference_c(x, BLOCK_SIZE)
 
         for _ in range(2):
@@ -257,12 +262,12 @@ def run(
 
     elif mode == "dim0_nvfp4":
         to_nvfp4_reference_c = torch.compile(to_nvfp4_reference)
-        y_d0, s_d0 = to_nvfp4_reference_c(x, use_triton_kernel=False)
+        y_d0, s_d0 = to_nvfp4_reference_c(x)
 
         for _ in range(2):
-            __ = to_nvfp4_reference_c(x, use_triton_kernel=False)
+            __ = to_nvfp4_reference_c(x)
         time_us = benchmark_cuda_function_in_microseconds(
-            lambda x: to_nvfp4_reference_c(x, use_triton_kernel=False),
+            lambda x: to_nvfp4_reference_c(x),
             x,
         )
         assert y_d0.dtype == torch.uint8
@@ -396,6 +401,7 @@ def run(
 
     print("time_us", time_us)
     print("mem_bw_gbps", bps / 1e9)
+    print("="*100)
 
 
 if __name__ == "__main__":
